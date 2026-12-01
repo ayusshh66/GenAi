@@ -33,3 +33,9 @@ template = PromptTemplate(
     input_variables=["country"],
     partial_variables = {"format_instruction": parser.get_format_instructions()} # instruct to give only the parameter provided thru pydantic
 )
+
+prompt = template.invoke({"country":"Indian"})
+
+result = model.invoke(prompt)
+
+print(result.content)
