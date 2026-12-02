@@ -1,6 +1,7 @@
 from langchain_core.output_parsers import StrOutputParser, PydanticOutputParser
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import PromptTemplate
+from langchain_core.runnables import RunnableBranch, RunnableLambda
 from pydantic import BaseModel, Field
 from typing import Literal
 from dotenv import load_dotenv
@@ -8,7 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class sentiment_output(BaseModel):
-    sentiment : Literal["postitve","negetive"] = Field(description="sentiment of review positive or negetive")
+    sentiment : Literal["positive","negative"] = Field(description="sentiment of review positive or negetive")
 
 parser_pydantic= PydanticOutputParser(pydantic_object=sentiment_output)
 
@@ -22,8 +23,27 @@ prompt1 = PromptTemplate(
     partial_variables = {"format_instruction":parser_pydantic.get_format_instructions()}
 )
 
-chain = prompt1 | model | parser_pydantic
+classifier_chain = prompt1 | model | parser_pydantic
 
-result = chain.invoke({"review" : "it was a terrible product"})
+prompt2 = PromptTemplate(
+    template="write a appropriate response to the positive feedback \n{sentiment}",
+    input_variables=["sentiment"]
+)
+
+prompt3 = PromptTemplate(
+    template="write a appropriate response to the negative feedback \n{sentiment}",
+    input_variables=["sentiment"]
+)
+
+branch_chain = RunnableBranch(
+    (lambda x:x.sentiment == "positive", prompt2 | model | parser),
+    (lambda x : x.sentiment == "negative", prompt3 | model | parser),
+    RunnableLambda(lambda x : "could not find sentiment")
+
+)
+
+chain = classifier_chain | branch_chain
+
+result = chain.invoke({"review" : "it was a great product"})
 
 print(result)
