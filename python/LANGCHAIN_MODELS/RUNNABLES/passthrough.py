@@ -1,8 +1,10 @@
 from langchain_core.prompts import PromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.output_parsers import StrOutputParser
+from langchain_core.output_parsers import StrOutputParser, PydanticOutputParser
+from pydantic import BaseModel, Field
 from langchain_core.runnables import RunnableParallel, RunnablePassthrough, RunnableSequence
 from dotenv import load_dotenv
+import json
 
 load_dotenv()
 
@@ -29,6 +31,14 @@ parallel_chain = RunnableParallel({
 
 chain = joke_chain | parallel_chain
 
-result = chain.invoke({"topic": "sibling"})
+class Output(BaseModel):
+    joke: str = Field(description="3 line joke")
+    explanation: str = Field(description="explanation of the 3 line joke")
 
-print(result["joke"])
+parser2 = PydanticOutputParser(pydantic_object=Output)
+
+final = chain | json.dumps | parser2
+
+result = final.invoke({"topic": "sibling"})
+
+print(result.model_dump_json(indent=4))
